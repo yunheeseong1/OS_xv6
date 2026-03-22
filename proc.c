@@ -88,6 +88,7 @@ allocproc(void)
 found:
   p->state = EMBRYO;
   p->pid = nextpid++;
+  p->nice = 5;
 
   release(&ptable.lock);
 
@@ -199,9 +200,10 @@ fork(void)
   np->sz = curproc->sz;
   np->parent = curproc;
   *np->tf = *curproc->tf;
-
   // Clear %eax so that fork returns 0 in the child.
   np->tf->eax = 0;
+  np->nice = curproc->nice;
+
 
   for(i = 0; i < NOFILE; i++)
     if(curproc->ofile[i])
@@ -531,4 +533,53 @@ procdump(void)
     }
     cprintf("\n");
   }
+}
+
+int
+setnice(int pid, int nice)
+{
+    struct proc *p;
+
+    // 다른 CPU가 프로세스 테이블을 건드리지 못하게 자물쇠(lock)를 잠급니다.
+    acquire(&ptable.lock);
+
+    // 병원에 있는 모든 환자(프로세스) 명단을 차례대로 확인합니다.
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+        if(p->pid == pid){
+            // 찾았다! 환자의 nice 값을 새로운 값으로 바꿔줍니다.
+            p->nice = nice;
+            
+            // 볼일 끝났으니 자물쇠를 풀고 0(성공)을 반환하며 퇴근합니다. [cite: 404]
+            release(&ptable.lock);
+            return 0;
+        }
+    }
+
+    // 명단을 끝까지 뒤졌는데도 해당 pid가 없으면?
+    // 자물쇠를 풀고 -1(실패)을 반환합니다. [cite: 404, 426-427]
+    release(&ptable.lock);
+    return -1;
+}
+
+int
+getnice(int pid)
+{
+    struct proc *p;
+
+    // 명단을 안전하게 보기 위해 자물쇠를 잠급니다.
+    acquire(&ptable.lock);
+
+    // 전체 환자(프로세스) 명단을 순회합니다.
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+        if(p->pid == pid){
+            // pid가 일치하는 프로세스를 찾으면!
+            int n = p->nice;       // 1. 값을 임시 변수에 복사해두고
+            release(&ptable.lock); // 2. 자물쇠를 푼 다음
+            return n;              // 3. 그 값을 반환합니다!
+        }
+    }
+
+    // 명단을 끝까지 뒤졌는데도 일치하는 pid가 없으면 실패!
+    release(&ptable.lock);
+    return -1;
 }
