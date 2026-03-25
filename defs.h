@@ -122,6 +122,7 @@ void            wakeup(void*);
 void            yield(void);
 int             setnice(int, int);
 int             getnice(int);
+int             ps(void);
 
 // swtch.S
 void            swtch(struct context**, struct context*);

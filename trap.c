@@ -54,6 +54,10 @@ trap(struct trapframe *tf)
       wakeup(&ticks);
       release(&tickslock);
     }
+    if (myproc() != 0 && myproc()->state == RUNNING) {
+        myproc()->runtime++;
+        myproc()->tick = ticks; 
+    }
     lapiceoi();
     break;
   case T_IRQ0 + IRQ_IDE:

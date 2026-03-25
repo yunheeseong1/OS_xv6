@@ -89,7 +89,8 @@ found:
   p->state = EMBRYO;
   p->pid = nextpid++;
   p->nice = 5;
-
+  p->runtime = 0;
+  p->tick = 0;
   release(&ptable.lock);
 
   // Allocate kernel stack.
@@ -582,4 +583,41 @@ getnice(int pid)
     // 명단을 끝까지 뒤졌는데도 일치하는 pid가 없으면 실패!
     release(&ptable.lock);
     return -1;
+}
+
+int
+ps(void)
+{
+    struct proc *p;
+    
+    // 1. 숫자로 된 상태를 예쁜 글자로 바꿔주는 사전(배열)
+    static char *states[] = {
+        [UNUSED]    "unused",
+        [EMBRYO]    "embryo",
+        [SLEEPING]  "sleep ",
+        [RUNNABLE]  "runble",
+        [RUNNING]   "run   ",
+        [ZOMBIE]    "zombie"
+    };
+
+    // 2. 표의 윗부분(헤더) 출력
+    cprintf("NAME\tPID\tSTATE\tPRIORITY\tRUNTIME\tTICK\n");
+
+    // 3. 자물쇠 채우기 (안전 보장)
+    acquire(&ptable.lock);
+
+    // 4. 환자 명단(NPROC개)을 처음부터 끝까지 순회
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+        // 5. 빈 침대(UNUSED)는 무시하고 넘어감
+        if(p->state == UNUSED)
+            continue;
+
+    // 6. 환자가 누워있으면 차트에 있는 정보를 꺼내서 출력
+    cprintf("%s\t%d\t%s\t%d\t\t%d\t%d\n", 
+            p->name, p->pid, states[p->state], p->nice, p->runtime, p->tick);
+    }
+
+    // 7. 다 봤으니 자물쇠 풀기
+    release(&ptable.lock);
+    return 0;
 }

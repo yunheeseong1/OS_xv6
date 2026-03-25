@@ -124,3 +124,9 @@ sys_getnice(void)
     // 커널 호출
     return getnice(pid);
 }
+
+int
+sys_ps(void)
+{
+    return ps(); //
+}

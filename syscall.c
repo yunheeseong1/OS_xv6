@@ -105,6 +105,7 @@ extern int sys_write(void);
 extern int sys_uptime(void);
 extern int sys_setnice(void);
 extern int sys_getnice(void);
+extern int sys_ps(void);
 
 
 static int (*syscalls[])(void) = {
@@ -131,6 +132,7 @@ static int (*syscalls[])(void) = {
 [SYS_close]   sys_close,
 [SYS_setnice]   sys_setnice,
 [SYS_getnice]   sys_getnice,
+[SYS_ps] sys_ps,
 };
 
 void
