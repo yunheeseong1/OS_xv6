@@ -96,19 +96,15 @@ sys_setnice(void)
 {
     int pid, nice;
 
-    // 첫 번째 인자(pid) 꺼내오기
     if (argint(0, &pid) < 0)
         return -1;
         
-    // 두 번째 인자(nice) 꺼내오기
     if (argint(1, &nice) < 0)
         return -1;
         
-    // nice 값이 0~10 사이가 아니면 -1 반환 [cite: 400, 428]
     if (nice < 0 || nice > 10)
         return -1;
 
-    // 커널 호출
     return setnice(pid, nice);
 }
 
@@ -117,11 +113,9 @@ sys_getnice(void)
 {
     int pid;
 
-    // 유저 스택에서 첫 번째 인자(pid) 꺼내오기
     if (argint(0, &pid) < 0)
         return -1;
         
-    // 커널 호출
     return getnice(pid);
 }
 

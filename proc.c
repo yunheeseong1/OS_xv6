@@ -541,23 +541,17 @@ setnice(int pid, int nice)
 {
     struct proc *p;
 
-    // 다른 CPU가 프로세스 테이블을 건드리지 못하게 자물쇠(lock)를 잠급니다.
     acquire(&ptable.lock);
 
-    // 병원에 있는 모든 환자(프로세스) 명단을 차례대로 확인합니다.
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
         if(p->pid == pid){
-            // 찾았다! 환자의 nice 값을 새로운 값으로 바꿔줍니다.
             p->nice = nice;
             
-            // 볼일 끝났으니 자물쇠를 풀고 0(성공)을 반환하며 퇴근합니다. [cite: 404]
             release(&ptable.lock);
             return 0;
         }
     }
 
-    // 명단을 끝까지 뒤졌는데도 해당 pid가 없으면?
-    // 자물쇠를 풀고 -1(실패)을 반환합니다. [cite: 404, 426-427]
     release(&ptable.lock);
     return -1;
 }
@@ -567,20 +561,16 @@ getnice(int pid)
 {
     struct proc *p;
 
-    // 명단을 안전하게 보기 위해 자물쇠를 잠급니다.
     acquire(&ptable.lock);
 
-    // 전체 환자(프로세스) 명단을 순회합니다.
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
         if(p->pid == pid){
-            // pid가 일치하는 프로세스를 찾으면!
-            int n = p->nice;       // 1. 값을 임시 변수에 복사해두고
-            release(&ptable.lock); // 2. 자물쇠를 푼 다음
-            return n;              // 3. 그 값을 반환합니다!
+            int n = p->nice;       
+            release(&ptable.lock); 
+            return n; 
         }
     }
 
-    // 명단을 끝까지 뒤졌는데도 일치하는 pid가 없으면 실패!
     release(&ptable.lock);
     return -1;
 }
@@ -590,7 +580,6 @@ ps(void)
 {
     struct proc *p;
     
-    // 1. 숫자로 된 상태를 예쁜 글자로 바꿔주는 사전(배열)
     static char *states[] = {
         [UNUSED]    "unused",
         [EMBRYO]    "embryo",
@@ -600,24 +589,18 @@ ps(void)
         [ZOMBIE]    "zombie"
     };
 
-    // 2. 표의 윗부분(헤더) 출력
     cprintf("NAME\tPID\tSTATE\tPRIORITY\tRUNTIME\tTICK\n");
 
-    // 3. 자물쇠 채우기 (안전 보장)
     acquire(&ptable.lock);
 
-    // 4. 환자 명단(NPROC개)을 처음부터 끝까지 순회
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
-        // 5. 빈 침대(UNUSED)는 무시하고 넘어감
         if(p->state == UNUSED)
             continue;
 
-    // 6. 환자가 누워있으면 차트에 있는 정보를 꺼내서 출력
     cprintf("%s\t%d\t%s\t%d\t\t%d\t%d\n", 
             p->name, p->pid, states[p->state], p->nice, p->runtime, p->tick);
     }
 
-    // 7. 다 봤으니 자물쇠 풀기
     release(&ptable.lock);
     return 0;
 }
