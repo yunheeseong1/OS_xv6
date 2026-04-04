@@ -203,7 +203,7 @@ fork(void)
   *np->tf = *curproc->tf;
   // Clear %eax so that fork returns 0 in the child.
   np->tf->eax = 0;
-  np->nice = curproc->nice;
+  np->nice = 5;
 
 
   for(i = 0; i < NOFILE; i++)
@@ -220,6 +220,8 @@ fork(void)
   np->state = RUNNABLE;
 
   release(&ptable.lock);
+
+  yield();
 
   return pid;
 }
@@ -335,13 +337,29 @@ scheduler(void)
 
     // Loop over process table looking for process to run.
     acquire(&ptable.lock);
+    
+    // 1단계: 가장 우선순위가 높은(nice가 제일 작은) VIP를 담을 빈 의자 준비
+    struct proc *highest_p = 0; 
+
+    // 명단 64칸을 끝까지 샅샅이 뒤집니다.
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
       if(p->state != RUNNABLE)
         continue;
 
-      // Switch to chosen process.  It is the process's job
-      // to release ptable.lock and then reacquire it
-      // before jumping back to us.
+      // 만약 빈 의자라면 일단 앉히고, 
+      // 이미 누가 앉아있다면 지금 찾은 애의 nice 값이 더 작을 때만 의자의 주인을 바꿉니다.
+      if(highest_p == 0) {
+        highest_p = p;
+      } else if(p->nice < highest_p->nice) {
+        highest_p = p;
+      }
+    }
+
+    // 2단계: 끝까지 다 뒤졌는데 의자에 누군가 앉아있다면 (RUNNABLE인 놈이 하나라도 있었다면)
+    if(highest_p != 0) {
+      p = highest_p; // 그 VIP를 p로 지정!
+
+      // 여기서부터는 원래 있던 '바통 터치' 코드와 동일합니다.
       c->proc = p;
       switchuvm(p);
       p->state = RUNNING;
@@ -353,6 +371,7 @@ scheduler(void)
       // It should have changed its p->state before coming back.
       c->proc = 0;
     }
+
     release(&ptable.lock);
 
   }
@@ -548,6 +567,9 @@ setnice(int pid, int nice)
             p->nice = nice;
             
             release(&ptable.lock);
+
+            yield();
+            
             return 0;
         }
     }
