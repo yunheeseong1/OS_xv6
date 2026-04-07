@@ -1,0 +1,156 @@
+diff --git a/Makefile b/Makefile
+index 30aa455..664f002 100644
+--- a/Makefile
++++ b/Makefile
+@@ -184,7 +184,9 @@ UPROGS=\
+ 	_test_nice\
+ 	_ps\
+ 	_loop\
+-
++	_test_sched1\
++	_test_sched2\
++	
+ fs.img: mkfs README $(UPROGS)
+ 	./mkfs fs.img README $(UPROGS)
+ 
+diff --git a/proc.c b/proc.c
+index 86b4386..7fba602 100644
+--- a/proc.c
++++ b/proc.c
+@@ -203,7 +203,7 @@ fork(void)
+   *np->tf = *curproc->tf;
+   // Clear %eax so that fork returns 0 in the child.
+   np->tf->eax = 0;
+-  np->nice = curproc->nice;
++  np->nice = 5;
+ 
+ 
+   for(i = 0; i < NOFILE; i++)
+@@ -221,6 +221,8 @@ fork(void)
+ 
+   release(&ptable.lock);
+ 
++  yield();
++
+   return pid;
+ }
+ 
+@@ -335,13 +337,29 @@ scheduler(void)
+ 
+     // Loop over process table looking for process to run.
+     acquire(&ptable.lock);
++    
++    // 1단계: 가장 우선순위가 높은(nice가 제일 작은) VIP를 담을 빈 의자 준비
++    struct proc *highest_p = 0; 
++
++    // 명단 64칸을 끝까지 샅샅이 뒤집니다.
+     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+       if(p->state != RUNNABLE)
+         continue;
+ 
+-      // Switch to chosen process.  It is the process's job
+-      // to release ptable.lock and then reacquire it
+-      // before jumping back to us.
++      // 만약 빈 의자라면 일단 앉히고, 
++      // 이미 누가 앉아있다면 지금 찾은 애의 nice 값이 더 작을 때만 의자의 주인을 바꿉니다.
++      if(highest_p == 0) {
++        highest_p = p;
++      } else if(p->nice < highest_p->nice) {
++        highest_p = p;
++      }
++    }
++
++    // 2단계: 끝까지 다 뒤졌는데 의자에 누군가 앉아있다면 (RUNNABLE인 놈이 하나라도 있었다면)
++    if(highest_p != 0) {
++      p = highest_p; // 그 VIP를 p로 지정!
++
++      // 여기서부터는 원래 있던 '바통 터치' 코드와 동일합니다.
+       c->proc = p;
+       switchuvm(p);
+       p->state = RUNNING;
+@@ -353,6 +371,7 @@ scheduler(void)
+       // It should have changed its p->state before coming back.
+       c->proc = 0;
+     }
++
+     release(&ptable.lock);
+ 
+   }
+@@ -548,6 +567,9 @@ setnice(int pid, int nice)
+             p->nice = nice;
+             
+             release(&ptable.lock);
++
++            yield();
++            
+             return 0;
+         }
+     }
+diff --git a/test_sched1.c b/test_sched1.c
+new file mode 100644
+index 0000000..e51fcc0
+--- /dev/null
++++ b/test_sched1.c
+@@ -0,0 +1,28 @@
++#include "types.h"
++#include "stat.h"
++#include "user.h"
++
++int main(int argc, char** argv)
++{
++    int pid;
++    int mypid;
++
++    setnice(1, 10);
++
++    setnice(getpid(), 2);
++
++    pid = fork();
++
++    if(pid == 0){
++        printf(1, "#### State 2 ####\n");
++    
++    }else{
++        printf(1, "#### State 1 ####\n");
++        setnice(pid, 10);
++        wait();
++        printf(1, "#### State 3 ####\n");
++    }
++    mypid = getpid();
++    printf(1, "PID %d is finished\n", mypid);
++    exit();
++}
+\ No newline at end of file
+diff --git a/test_sched2.c b/test_sched2.c
+new file mode 100644
+index 0000000..d22b10b
+--- /dev/null
++++ b/test_sched2.c
+@@ -0,0 +1,27 @@
++#include "types.h"
++#include "stat.h"
++#include "user.h"
++
++int main(int argc, char** argv)
++{
++    int pid;
++    int mypid;
++
++    setnice(1, 10);
++    setnice(getpid(), 9);
++
++    pid = fork();
++    
++    if(pid == 0) {
++        printf(1, "#### State 2 ####\n");
++    } else {
++        printf(1, "#### State 1 ####\n");
++        setnice(pid, 10);
++        wait();
++        printf(1, "#### State 3 ####\n");
++    }
++    mypid = getpid();
++    printf(1, "PID %d is finished\n", mypid);
++
++    exit();
++}
